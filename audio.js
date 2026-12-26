@@ -1,5 +1,5 @@
 // All chart and judgement times are milliseconds on a single AudioContext clock.
-let context,stream,gain,serial=0,cache,previewId,previewTimer;
+let context,stream,gain,analyser,previewOrigin,serial=0,cache,previewId,previewTimer;
 const samples={}, voices=new Set();
 export function unlock(){
  if(!context)context=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
@@ -41,7 +41,11 @@ export async function audio(song){
 }
 export function play(buffer,volume,delay=0,offset=0){
  stream=context.createBufferSource();gain=context.createGain();stream.buffer=buffer;
- stream.connect(gain).connect(context.destination);
+ stream.connect(gain);
+ if(previewId){
+  analyser=context.createAnalyser();analyser.fftSize=256;
+  gain.connect(analyser).connect(context.destination)
+ }else gain.connect(context.destination);
  const start=context.currentTime+delay;
  gain.gain.setValueAtTime(0,start);
  gain.gain.linearRampToValueAtTime(volume/100,start+(delay?.01:.16));
@@ -49,13 +53,18 @@ export function play(buffer,volume,delay=0,offset=0){
 }
 export const clock=()=>context.currentTime;
 export function volume(n){if(stream)gain.gain.setTargetAtTime(n/100,context.currentTime,.025)}
+export function previewTime(song,bins){
+ if(!stream||song?.id!==previewId||!analyser)return null;
+ analyser.getByteFrequencyData(bins);
+ return (context.currentTime-previewOrigin)*1000
+}
 export function previewing(){return previewId}
 export async function preview(song,n,fail){
  stop();if(!song)return;
  const id=serial;previewId=song.id;
  try{
   const b=await audio(song);if(serial!==id)return;
-  play(b,n,0,Math.max(0,Math.min(song.preview_ms/1000,b.duration-2)));
+  previewOrigin=play(b,n,0,Math.max(0,Math.min(song.preview_ms/1000,b.duration-2)));
   document.body.classList.add('playing');
   stream.onended=()=>{if(id===serial)stop()};
   previewTimer=setTimeout(()=>{if(id===serial)stop()},18000)

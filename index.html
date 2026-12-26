@@ -10,9 +10,9 @@
 <div id="wash"></div>
 <main id="app" hidden>
 <header>
-<button id="homeBack" data-do="home" aria-label="主菜单"><i data-icon="home"></i></button>
+<button id="homeBack" data-do="home" aria-label="主菜单"><i data-icon="back"></i></button>
 <button data-do="home" aria-label="返回主菜单" id="logo"><strong>选择歌曲</strong></button>
-<label class="search"><i data-icon="search"></i><input type="search" id="query" maxlength="64" placeholder="搜索歌曲或歌手"></label>
+<div id="tabs" class="scroll"></div>
 <nav><button data-do="import" class="primary"><i data-icon="plus"></i><span>导入音乐</span></button>
 <button data-do="mail" aria-label="给作者留言"><i data-icon="mail"></i></button>
 <button data-do="options" aria-label="游戏设置"><i data-icon="gear"></i></button>
@@ -20,13 +20,15 @@
 <button data-do="profile" id="profile"></button></nav>
 </header>
 <div id="cards"></div>
-<div id="filters"><div id="tabs" class="scroll"></div><div id="tools"><button id="blind" data-do="blind" hidden>？ 盲盒</button><button data-do="awards"><i data-icon="award"></i> 成就</button><button data-do="sort" id="sort">默认排序</button><div id="levels"></div></div></div>
+
 
 <section id="deck">
-<article id="album"></article>
-<section id="library"><div id="genres" class="scroll"></div><div id="list"></div>
+<div id="record"><article id="album"></article><button id="blind" data-do="blind" hidden>？ 盲盒</button></div>
+<section id="library">
+<div id="tools"><label class="search"><i data-icon="search"></i><input type="search" id="query" maxlength="64" placeholder="搜索歌曲或歌手"><small id="total"></small></label><button data-do="sort" id="sort">默认排序</button><div id="levels"></div></div>
+<div id="genres" class="scroll"></div><div id="list"></div>
 <div id="lower"><div id="best"></div></div>
-<button id="start" data-do="start" class="primary"><i data-icon="play"></i>开始演奏 <kbd>ENTER</kbd></button>
+<button id="start" data-do="start" class="primary"><i data-icon="play"></i>开始演奏 <kbd>ENTER</kbd></button><small class="directions">左右切歌　 /　 上下选择难度</small>
 </section>
 </section>
 </main>

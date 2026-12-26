@@ -2,7 +2,7 @@ import * as A from './audio.js'
 import * as G from './game.js'
 const $=q=>document.querySelector(q),box=$('#dialog'),music=$('#list'),query=$('#query');
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const ico={home:'M3 11L12 3L21 11V21H15V14H9V21H3Z',plus:'M12 5v14M5 12h14',mail:'M2 5H22V19H2ZM2 5L12 14L22 5',search:'M16 16L22 22M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10',gear:'M3 6H9M13 6H21M3 18H13M17 18H21M3 12H5M9 12H21M13 6A2 2 0 1 1 9 6A2 2 0 1 1 13 6M9 12A2 2 0 1 1 5 12A2 2 0 1 1 9 12M17 18A2 2 0 1 1 13 18A2 2 0 1 1 17 18',full:'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15',award:'M18 8A6 6 0 1 1 6 8A6 6 0 1 1 18 8M8 13L6 22L12 19L18 22L16 13',play:'M6 3L21 12L6 21Z',heart:'M12 21L3 12C-3 3 8 0 12 7C16 0 27 3 21 12Z',shuffle:'M3 6H6C11 6 13 18 18 18H21M3 18H6L10 14M14 10L18 6H21M18 3L21 6L18 9M18 15L21 18L18 21'};
+const ico={back:'M15 5L8 12L15 19',note:'M9 17V5L21 2V15M9 17A3 2.5 0 1 1 3 17A3 2.5 0 1 1 9 17M21 15A3 2.5 0 1 1 15 15A3 2.5 0 1 1 21 15',shirt:'M8 3Q12 10 16 3L23 7L20 12L17 10V22H7V10L4 12L1 7Z',records:'M5 20V13H7V20ZM11 20V5H13V20ZM17 20V9H19V20Z',home:'M3 11L12 3L21 11V21H15V14H9V21H3Z',plus:'M12 5v14M5 12h14',mail:'M2 5H22V19H2ZM2 5L12 14L22 5',search:'M16 16L22 22M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10',gear:'M3 6H9M13 6H21M3 18H13M17 18H21M3 12H5M9 12H21M13 6A2 2 0 1 1 9 6A2 2 0 1 1 13 6M9 12A2 2 0 1 1 5 12A2 2 0 1 1 9 12M17 18A2 2 0 1 1 13 18A2 2 0 1 1 17 18',full:'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15',award:'M18 8A6 6 0 1 1 6 8A6 6 0 1 1 18 8M8 13L6 22L12 19L18 22L16 13',play:'M6 3L21 12L6 21Z',heart:'M12 21L3 12C-3 3 8 0 12 7C16 0 27 3 21 12Z',shuffle:'M3 6H6C11 6 13 18 18 18H21M3 18H6L10 14M14 10L18 6H21M18 3L21 6L18 9M18 15L21 18L18 21'};
 const icon=n=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+ico[n]+'"/></svg>';
 document.querySelectorAll('[data-icon]').forEach(i=>i.innerHTML=icon(i.dataset.icon));
 const genres=['全部','神秘小曲','流行','DJ','电子','说唱','摇滚','纯音乐','其他','R&B','Phonk','日系'],levels=['简单','普通','困难'],topics=['想对作者说','歌曲点播','Bug反馈','功能建议'];
@@ -90,27 +90,29 @@ function paint(reset=false){
  $('#logo strong').textContent=practice?'自由练习':'选择歌曲';$('#start').childNodes[1].nodeValue=practice?'开始练习':'开始演奏';
  $('#profile').innerHTML=ava(p.avatar)+'<span>'+esc(p.name)+'</span>';
  $('#cards').innerHTML=['最近新增','热门推荐'].map((s,i)=>btn('quick'+i,'<div><b>'+s+'</b><small>'+(i?(p.fav.length||p.sum?'根据你的喜好':'精选歌单'):'NEW · '+cfg.tracks.filter(s=>s.new).length+' 首')+'</small></div><div class="sleeves">'+(i?hot():newest()).slice(0,3).map(s=>image(s,'',true)).join('')+'</div>'+ava(i),'banner '+(i?'hot ':'')+(source===5+i?'mark':''))).join('');
- $('#tabs').innerHTML=['全部歌曲','精选曲库','我的音乐',icon('heart')+'收藏 '+p.fav.length,'最近游玩'].map((t,i)=>btn('tab'+i,t,source===i?'selected':'')).join('');
+ $('#tabs').innerHTML=['全部歌曲','精选曲库','我的音乐','我的收藏','最近游玩'].map((t,i)=>btn('tab'+i,t,source===i?'selected':'')).join('');
  $('#genres').innerHTML=[...new Set([...genres,...songs.flatMap(s=>s.genres)])].filter(g=>g==='全部'||songs.some(s=>s.genres.includes(g))).map(g=>btn('genre:'+g,(g==='神秘小曲'?ava(2):'')+esc(g),g===genre?'selected':g==='神秘小曲'?'violet':'')).join('');
+ $('#total').textContent=String(shown.length).padStart(2,'0');
  $('#sort').textContent=['默认排序','按名称','按时长'][order];
  $('#blind').hidden=genre!=='神秘小曲';
  $('#levels').innerHTML=levels.map((s,i)=>btn('lv'+i,s,i===level?'selected':'')).join('');
- music.innerHTML=shown.map((s,i)=>btn('song'+i,image(s,'',true)+'<div><span class="cut">'+esc(s.title)+'</span><small class="cut">'+esc([s.artist,...s.genres].filter(Boolean).join(' · '))+'</small></div>'+(s.new&&!p.plays[s.id]?'<span class="tag">NEW</span>':'')+(p.fav.includes(s.id)?'♥':'')+'<small>'+duration(s.length)+'</small><em>'+(rec(s).grade||'—')+'</em>','row '+(song===s?'active':''))).join('')||'<div class="panel">没有匹配的歌曲。试试其他分类或关键词。</div>';
+ music.innerHTML=shown.map((s,i)=>btn('song'+i,image(s,'',true)+'<div><span class="cut">'+esc(s.title)+'</span><small class="cut">'+esc(s.artist)+s.genres.map(g=>'<span class="genreTag">'+esc(g)+'</span>').join('')+'</small></div>'+(s.new&&!p.plays[s.id]?'<span class="tag">NEW</span>':'')+(p.fav.includes(s.id)?'♥':'')+'<small>'+duration(s.length)+'</small><em>'+(rec(s).grade||'—')+'</em>','row '+(song===s?'active':''))).join('')||'<div class="panel">没有匹配的歌曲。试试其他分类或关键词。</div>';
  if(reset)music.scrollTop=0;
  $('#start').disabled=!song;
  const mystery=genre==='神秘小曲';
+ $('#app').classList.toggle('night',mystery);
  document.documentElement.style.setProperty('--accent',mystery?'#d2aeff':song?.color||'#87ffdb');
  $('#wash').style.backgroundImage='url('+(mystery?'media/mystery_stage.webp':song?cover(song):'media/stage.webp')+')';
  if(!song){$('#album').innerHTML=btn('reset','查看全部歌曲');$('#best').textContent='';A.stop();return}
  document.documentElement.style.setProperty('--beat',song.beat+'ms');
  const b=rec(song);
  $('#best').innerHTML='个人最佳　<strong>'+(b.score??'—')+'</strong>　　准确率　<strong>'+(b.grade?b.accuracy.toFixed(2)+'% '+b.badge:'—')+'</strong><span>'+(song.local?'我的音乐':'精选曲库')+'</span>';
- $('#album').innerHTML='<div class="shelf"><div class="disc"></div>'+image(song,'cover')+'<button data-do="pet" id="pet" aria-label="奶蛙">'+frog()+'</button></div><div class="line"><h2 class="cut">'+esc(song.title)+'</h2>'+btn('fav',icon('heart'),'heart '+(p.fav.includes(song.id)?'on':''))+'</div><div class="tags"><small>'+esc(song.artist)+'</small>'+song.genres.map(g=>'<span class="tag">'+esc(g)+'</span>').join('')+'</div><div class="actions">'+btn('preview',A.previewing()===song.id?'停止试听':'试听')+btn('shuffle','随机选歌')+btn('prev','‹')+btn('next','›')+'</div>';
+ $('#album').innerHTML='<div class="shelf"><div class="disc"></div>'+image(song,'cover')+'<button data-do="pet" id="pet" aria-label="奶蛙">'+frog()+'</button></div><div class="line"><h2 class="cut">'+esc(song.title)+'</h2>'+btn('fav',icon('heart'),'heart '+(p.fav.includes(song.id)?'on':''))+'</div><div class="tags"><small>'+esc(song.artist)+'</small>'+song.genres.map(g=>'<span class="tag">'+esc(g)+'</span>').join('')+'</div><div class="actions">'+'<button data-do="preview" aria-label="试听"><canvas class="meter" width="160" height="44"></canvas></button>'+btn('shuffle','随机选歌')+btn('prev','‹')+btn('next','›')+'</div>';
  if(albumKey!==song.id&&A.previewing()!==song.id)A.stop();albumKey=song.id
 }
 function listen(){
  if(!song)return;A.preview(song,p.opts.volume*.65,toast);
- const b=$('[data-do=preview]');if(b)b.textContent='停止试听'
+
 }
 function select(s){
  if(!s)return;
@@ -119,6 +121,7 @@ function select(s){
 }
 function choose(step){select(shown[(shown.indexOf(song)+step+shown.length)%shown.length])}
 function pet(){
+ petUntil=performance.now()+650;
  const now=Date.now();petHits=petHits.filter(t=>now-t<2700);petHits.push(now);
  const n=box.open?box.querySelector('.frog'):$('#album .frog');if(n)n.style.backgroundPosition=(petHits.length%3*50)+'% 0';
  if(petHits.length>=5){
@@ -128,9 +131,10 @@ function pet(){
  }
 }
 function home(){
- A.stop();modal('奶蛙律动','<div class="who">'+btn('mail',icon('mail')+'给作者留言')+btn('profile',ava(p.avatar)+esc(p.name))+'</div><img src="media/logo.webp" alt="奶蛙律动">'+
-  '<div class="menu">'+btn('normal',icon('play')+'开始游戏 <small>PLAY</small>','primary')+btn('practice','自由练习 <small>PRACTICE</small>')+btn('options','角色衣橱 <small>WARDROBE</small>')+btn('profile','个人成绩 <small>RECORDS</small>')+'</div>'+
-  '<button data-do="pet">'+frog()+'</button><div class="foot">'+btn('options','游戏设置')+btn('help','玩法说明')+btn('awards','成就收藏')+btn('full','全屏')+'</div>')
+ modal('奶蛙律动','<div class="who">'+btn('mail',icon('mail')+'给作者留言')+btn('profile',ava(p.avatar)+esc(p.name))+'</div><img src="media/logo.webp" alt="奶蛙律动">'+
+  '<div class="menu">'+btn('normal',icon('play')+'开始游戏 <small>PLAY</small>','primary')+btn('practice',icon('note')+'自由练习 <small>PRACTICE</small>')+btn('options',icon('shirt')+'角色衣橱 <small>WARDROBE</small>')+btn('profile',icon('records')+'个人成绩 <small>RECORDS</small>')+'</div>'+
+  '<button data-do="pet">'+frog()+'</button><div class="foot">'+btn('options','游戏设置')+btn('help','玩法说明')+btn('awards','成就收藏')+btn('full','全屏')+'</div>'+(song?btn('previewHome',image(song,'',true)+'<div><small>NOW PLAYING</small><b>'+esc(song.title)+'</b></div><canvas class="meter" width="160" height="44"></canvas>','now'):''))
+ if(song&&!A.previewing())listen()
 }
 function profile(){
  tickTime();let who=p.avatar;
@@ -233,7 +237,8 @@ function pick(action){
  if(action.startsWith('outfit')){if(num===3&&!p.dates.master)return toast('全连一首神秘小曲后解锁');p.opts.style=num;save();paint();return options()}
  switch(action){
  case 'home':return home();
- case 'normal':case 'practice':practice=action==='practice';close();paint();return listen();
+ case 'normal':case 'practice':practice=action==='practice';close();paint();if(!A.previewing())listen();return;
+ case 'previewHome':close();return;
  case 'help':return modal('玩法说明','电脑使用 D F J K，手机直接触碰四条轨道。音符到达白线时按下，长条按到尾端。方向键左右切歌、上下切换难度。练习模式不计成绩。'+btn('home','返回主菜单'));
  case 'close':loading++;return close();
  case 'options':return options();
@@ -324,7 +329,46 @@ async function boot(){
   }catch{}
  }else sync();
  if(!p.dates.hello)award({hello:1});
- setInterval(()=>{const b=$('[data-do=preview]');if(b&&!A.previewing())b.textContent='试听'},500);
+ requestAnimationFrame(animateMenu);
  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})
 }
 boot().catch(e=>{$('#msg').textContent='加载失败，请检查网络并刷新';console.error(e)})
+
+const danceSteps={wave:[1,1,0,2,1,1,2,0],swing:[0,1,0,2,0,1,1,0],bounce:[0,2,0,2,1,0,2,0],robot:[0,1,0,1,2,0,1,0]};
+const bins=new Uint8Array(128);
+let petUntil=0;
+function animateMenu(now){
+ requestAnimationFrame(animateMenu);
+ if(document.hidden||G.current()||!song)return;
+ const lobby=box.open&&box.classList.contains('lobby');
+ if(box.open&&!lobby)return;
+ const panel=lobby?box:$('#album'),actor=panel.querySelector('.frog');
+ if(!actor)return;
+ const pos=A.previewTime(song,bins),active=pos!==null;
+ const beat=active?(pos-song.phase)/song.beat:now/720;
+ const count=Math.floor(beat),step=(count%8+8)%8;
+ const steps=danceSteps[song.dance]||danceSteps.swing;
+ const pose=lobby?(step===6?1:0):active?steps[step]:[0,1,1,0,0,2,1,0][step];
+ const swing=Math.sin(beat*Math.PI/2),lift=Math.sin(beat*Math.PI)**2;
+ const dx=song.dance==='robot'&&active?Math.tanh(3*swing):swing;
+ const jump=pose===2?11:song.dance==='bounce'?6:2.6;
+ const frame=p.opts.style===3?3+step%3:pose;
+ if(now>petUntil){
+  actor.style.backgroundPosition=frame%3*50+'% '+(frame>=3?'100%':'0%');
+  actor.style.transform='translate('+(dx*(lobby?1.5:4))+'%,'+(-lift*jump)+'%) rotate('+(dx*(pose?6:3))+'deg) scaleX('+(step>=4&&pose&&!lobby?-1:1)+')';
+ }
+ const meter=panel.querySelector('.meter');
+ if(!meter)return;
+ const ctx=meter.getContext('2d');ctx.clearRect(0,0,160,44);
+ ctx.fillStyle=lobby?'#87ffdb':song.color;
+ for(let i=0;i<32;i++){
+  const h=active?Math.max(3,41*(bins[1+Math.floor(i*i/12)]/255)**2):3;
+  ctx.fillRect(i*5,44-h,3.5,h)
+ }
+ if(!lobby){
+  const title=active?'停止试听':'试听';
+  if(meter.parentElement.title!==title){
+   meter.parentElement.title=title;meter.parentElement.setAttribute('aria-label',title)
+  }
+ }
+}
