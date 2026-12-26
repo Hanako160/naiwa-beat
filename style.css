@@ -2,7 +2,7 @@
 :root{color-scheme:dark;--mint:#87ffdb;--gold:#ffe288;--pink:#ff99bf;--dim:#bcbcd9;--line:#ffffff21;--accent:var(--mint);--deep:#100f29;--panel:#1d1b3a;font:16px/1.45 "Microsoft YaHei UI","PingFang SC",sans-serif;color:#fffaf4;background:var(--deep)}
 body,h1,h2,h3,p{margin:0}body{min-height:100dvh;background:linear-gradient(120deg,#191a39ba,#17143370);overflow-x:hidden}
 #loading{position:fixed;inset:0;background:var(--deep);display:grid;place-content:center;justify-items:center;gap:20px;z-index:10;font-size:26px}#loading img{width:128px;animation:bob .65s infinite alternate}progress{accent-color:var(--mint);height:7px}
-#app{max-width:1440px;width:93%;margin:auto;padding-bottom:24px}#wash{position:fixed;inset:-75px;z-index:-1;background:center/cover;filter:blur(80px) saturate(1.65);opacity:.33;transition:background-image .45s}
+#app{max-width:1440px;width:93%;margin:auto;padding-bottom:24px}#wash{position:fixed;inset:-75px;z-index:-1;background:var(--backdrop,none) center/cover;filter:blur(80px) saturate(1.65);opacity:.33;transition:background-image .45s}
 button,input,select,textarea{color:inherit;font:inherit;border-radius:14px;border:1px solid var(--line);background:#252446;padding:10px 15px;min-width:0}
 button{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:700;cursor:pointer;touch-action:manipulation;transition:transform .16s,background .2s,border-color .2s;white-space:nowrap}
 button:disabled{opacity:.55;cursor:default}
@@ -29,7 +29,9 @@ header,nav,#filters,#tools,.search,.row,#lower,#levels,.line,.tags,.actions,.pro
 .cover{height:100%;aspect-ratio:1;object-fit:cover;border:1px solid #fff6;border-radius:6%;box-shadow:0 20px 45px #05021e60;max-width:76%}
 .disc{position:absolute;top:3%;left:24%;height:94%;aspect-ratio:1;z-index:-1;border-radius:50%;background:radial-gradient(circle,#151127 2%,var(--accent) 2.5% 18%,#18152d 18.5% 21%,#fff6 21.4% 21.8%,transparent 22%),repeating-radial-gradient(#0b0a1e99 0 1px,#FFFFFF12 1.2px 2px),conic-gradient(#181726,#505477,#0f1020,#1b1936,#797c9a,#111122,#181726);animation:spin 10s linear infinite;animation-play-state:paused}.playing .disc{animation-play-state:running}
 .frog{width:100%;aspect-ratio:1;background:url(media/frog.webp);background-position:0 0;background-size:300% 200%;transform-origin:50% 93%;animation:bob var(--beat,.55s) infinite alternate ease-in-out}
-.frog.dj{background-image:url(media/mystery_frog.webp)}.frog.shades:after{content:"";position:absolute;top:24%;left:36%;width:28%;height:6%;border-radius:2px 2px 55% 55%;background:linear-gradient(135deg,#100a26 32%,#7d75a9 36%,#100a26 40%);box-shadow:0 0 0 2px #321836}.frog.gold:before{content:"";position:absolute;inset:32% 34% 51%;border-bottom:5px solid gold;border-radius:50%}
+.frog.dj{background-image:url(media/mystery_frog.webp)}.frog.shades:after{content:"";position:absolute;top:12%;left:42%;width:22%;height:7%;background:linear-gradient(135deg,#100a26 20%,#79768e 27%,#100a26 33%,#100a26 68%,#79768e 74%,#100a26 80%);clip-path:polygon(0 0,100% 0,96% 70%,84% 100%,68% 100%,56% 73%,54% 35%,46% 35%,44% 73%,32% 100%,16% 100%,4% 70%)}
+.frog.shades[data-pose="1"]:after{left:46%;top:14%;transform:rotate(22deg)}
+.frog.shades[data-pose="2"]:after{left:39%;transform:rotate(-10deg)}.frog.gold:before{content:"";position:absolute;inset:32% 34% 51%;border-bottom:5px solid gold;border-radius:50%}
 #pet{position:absolute;right:-5%;bottom:0;width:42%;max-width:200px;background:none;border:none;padding:0;filter:drop-shadow(0 12px 12px #03011288)}
 .line{justify-content:space-between}.line h2{font-size:clamp(21px,2.1vw,34px)}.tags{flex-wrap:wrap;gap:6px;min-height:25px}.tag{padding:2px 9px;color:#dcd7ff;border-radius:18px;background:#17142b92;border:1px solid #ffffff24;font-size:.82rem}.heart{color:var(--pink);padding:10px}.heart.on svg{fill:currentColor}
 .actions{margin-top:18px}.actions button{font-size:.9rem;padding:10px 14px}.actions button:first-child{background:var(--accent);color:var(--deep)}
@@ -144,7 +146,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}#battle>button{pos
  .lobby .who{top:max(10px,env(safe-area-inset-top));right:4%;left:4%;justify-content:center}
  .lobby .who button{max-width:48%;font-size:14px;padding:5px 10px}
  .lobby img{width:min(64%,33vh);top:10%;left:50%;transform:translateX(-50%)}
- .lobby [data-do=pet]{left:50%;width:min(69%,34vh);bottom:45%;transform:translateX(-50%)}
+ .lobby [data-do=pet]{left:50%;width:min(69%,calc(var(--view)*.30));bottom:47%;transform:translateX(-50%)}
  .lobby .menu{left:10%;top:54%;width:80%;gap:1vh}
  .lobby .menu button,.lobby .menu .primary{height:7vh;font-size:16px}
  .lobby small{font-size:12px}

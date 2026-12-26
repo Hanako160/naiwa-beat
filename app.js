@@ -121,7 +121,7 @@ function paint(reset=false){
  const mystery=genre==='神秘小曲';
  $('#app').classList.toggle('night',mystery);
  document.documentElement.style.setProperty('--accent',mystery?'#d2aeff':song?.color||'#87ffdb');
- $('#wash').style.backgroundImage=matchMedia('(max-width:760px)').matches?'none':'url('+(mystery?'media/mystery_stage.webp':song?cover(song):'media/stage.webp')+')';
+ $('#wash').style.setProperty('--backdrop','url('+(mystery?'media/mystery_stage.webp':song?cover(song):'media/stage.webp')+')');
  if(!song){$('#album').innerHTML=btn('reset','查看全部歌曲');$('#best').textContent='';albumKey=null;A.stop();return}
  document.documentElement.style.setProperty('--beat',song.beat+'ms');
  const b=rec(song);
@@ -158,7 +158,7 @@ function choose(step){select(shown[(shown.indexOf(song)+step+shown.length)%shown
 function pet(){
  petUntil=performance.now()+650;
  const now=Date.now();petHits=petHits.filter(t=>now-t<2700);petHits.push(now);
- const n=box.open?box.querySelector('.frog'):$('#album .frog');if(n)n.style.backgroundPosition=(petHits.length%3*50)+'% 0';
+ const n=box.open?box.querySelector('.frog'):$('#album .frog');if(n){n.dataset.pose=petHits.length%3;n.style.backgroundPosition=(petHits.length%3*50)+'% 0'}
  if(petHits.length>=5){
   const dance=genre==='神秘小曲'&&!box.open;
   if(dance||box.open)award(dance?{dance:1}:{curious:1});
@@ -406,6 +406,7 @@ function animateMenu(now){
  const jump=pose===2?11:song.dance==='bounce'?6:2.6;
  const frame=p.opts.style===3?3+step%3:pose;
  if(now>petUntil){
+  if(actor.dataset.pose!=pose)actor.dataset.pose=pose;
   actor.style.backgroundPosition=frame%3*50+'% '+(frame>=3?'100%':'0%');
   actor.style.transform='translate('+(dx*(lobby?1.5:4))+'%,'+(-lift*jump)+'%) rotate('+(dx*(pose?6:3))+'deg) scaleX('+(step>=4&&pose&&!lobby?-1:1)+')';
  }

@@ -1,5 +1,5 @@
 // Only cache public game assets. Never handle private APIs or imported files.
-const VERSION='naiwa-1.4.0', MUSIC='naiwa-audio-v1';
+const VERSION='naiwa-1.4.1', MUSIC='naiwa-audio-v1';
 const shell=['./','style.css','game.json','app.js','audio.js','game.js','analysis.js','media/icon.webp'];
 const base=new URL(self.registration.scope);
 const maxSong=6*1024*1024;
