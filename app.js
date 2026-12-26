@@ -8,7 +8,7 @@ document.querySelectorAll('[data-icon]').forEach(i=>i.innerHTML=icon(i.dataset.i
 const genres=['全部','神秘小曲','流行','DJ','电子','说唱','摇滚','纯音乐','其他','R&B','Phonk','日系'],levels=['简单','普通','困难'],topics=['想对作者说','歌曲点播','Bug反馈','功能建议'];
 const btn=(k,v,cl='')=>'<button type="button" class="'+cl+'" data-do="'+esc(k)+'">'+v+'</button>';
 const ava=n=>'<div class="ava" style="background-position:'+n%3*50+'% '+(n>2?100:0)+'%"></div>';
-const frog=()=>'<div class="frog '+['','shades','gold','dj'][p.opts.style]+'"></div>';
+const frog=(style=p.opts.style)=>'<div class="frog '+['','shades','gold','dj'][style]+'"></div>';
 const cover=(s,small=false)=>s.local?'media/icon.webp':'media/'+s.file+(small?'-s':'')+'.webp';
 const image=(s,cl='',small=false)=>'<img alt="" decoding="async" class="'+cl+'" '+(small?'data-thumb':'src')+'="'+cover(s,small)+'">';
 const thumbnails=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
@@ -36,10 +36,10 @@ let p=loadProfile()||{id:id(),name:'奶蛙玩家',avatar:0,opts:{volume:68,hits:
 let returning=false,cfg,songs=[],shown=[],song,level=1,genre='全部',source=0,order=0,loading=0,rev=Number(storage.naiwaRev||0),syncTimer,dirty=storage.naiwaDirty==='1',saving=false,syncState='仅此浏览器',lastBeat=Date.now(),timer,albumKey,blindQueue=[],lastBlind,petHits=[],letterDraft,mailPage=0;
 function toast(s){const n=$('#toast');(box.open?box:document.body).append(n);n.textContent=s;n.className='show';clearTimeout(timer);timer=setTimeout(()=>n.className='',2200)}
 function modal(title,html,lock=false){
- box.classList.toggle('lobby',title==='奶蛙律动');
+ box.setAttribute('aria-label',title);
  if($('#toast'))document.body.append($('#toast'));
- box.innerHTML='<div class="line"><h2>'+esc(title)+'</h2>'+(lock?'':btn('close','关闭'))+'</div><div class="stack">'+html+'</div>';
- box.oncancel=e=>{if(lock)e.preventDefault()};if(!box.open)box.showModal();box.scrollTop=0
+ box.innerHTML='<div class="line"><h2>'+esc(title)+'</h2>'+(lock?'':btn('close','返回'))+'</div><div class="stack">'+html+'</div>';
+ box.oncancel=e=>{e.preventDefault();if(!lock)back()};if(!box.open)box.showModal();box.scrollTop=0
 }
 function close(){if($('#toast'))document.body.append($('#toast'));box.close()}
 async function api(path,data){
@@ -100,6 +100,7 @@ function hot(){
 }
 const newest=()=>[...songs].sort((a,b)=>b.added_at-a.added_at);
 function paint(reset=false){
+ if(!lobby.hidden){home();return}
  const term=query.value.toLowerCase().trim().split(/\s+/);
  const base=[songs,songs.filter(s=>!s.local),songs.filter(s=>s.local),songs.filter(s=>p.fav.includes(s.id)),p.recent.map(i=>songs.find(s=>s.id===i)).filter(Boolean),newest(),hot()][source];
  shown=base.filter(s=>(genre==='全部'||s.genres.includes(genre))&&term.every(w=>(s.title+' '+s.artist).toLowerCase().includes(w)));
@@ -144,7 +145,7 @@ function showPlayback(){
 }
 document.addEventListener('playerstate',showPlayback);
 function returnToPicker(){
- if(!G.current()&&!box.open&&returning){
+ if(lobby.hidden&&!G.current()&&!box.open&&returning){
   returning=false;listen(true)
  }
 }
@@ -158,31 +159,45 @@ function choose(step){select(shown[(shown.indexOf(song)+step+shown.length)%shown
 function pet(){
  petUntil=performance.now()+650;
  const now=Date.now();petHits=petHits.filter(t=>now-t<2700);petHits.push(now);
- const n=box.open?box.querySelector('.frog'):$('#album .frog');if(n){n.dataset.pose=petHits.length%3;n.style.backgroundPosition=(petHits.length%3*50)+'% 0'}
+ const n=!lobby.hidden?lobby.querySelector('.frog'):$('#album .frog');if(n){n.dataset.pose=petHits.length%3;n.style.backgroundPosition=(petHits.length%3*50)+'% 0'}
  if(petHits.length>=5){
-  const dance=genre==='神秘小曲'&&!box.open;
-  if(dance||box.open)award(dance?{dance:1}:{curious:1});
+  const dance=genre==='神秘小曲'&&lobby.hidden;
+  if(dance||!lobby.hidden)award(dance?{dance:1}:{curious:1});
   n?.animate([{transform:'rotate(-15deg)'},{transform:'translateY(-18%) rotate(15deg)'},{transform:'rotate(-15deg)'}],{duration:420,iterations:6});petHits=[]
  }
 }
 function home(){
- modal('奶蛙律动','<div class="who">'+btn('mail',icon('mail')+'给作者留言')+btn('profile',ava(p.avatar)+esc(p.name))+'</div><img src="media/logo.webp" alt="奶蛙律动">'+
-  '<div class="menu">'+btn('normal',icon('play')+'开始游戏 <small>PLAY</small>','primary')+btn('practice',icon('note')+'自由练习 <small>PRACTICE</small>')+btn('options',icon('shirt')+'角色衣橱 <small>WARDROBE</small>')+btn('profile',icon('records')+'个人成绩 <small>RECORDS</small>')+'</div>'+
-  '<button data-do="pet">'+frog()+'</button><div class="foot">'+btn('options','游戏设置')+btn('help','玩法说明')+btn('awards','成就收藏')+btn('full','全屏')+'</div>'+(song?btn('previewHome',image(song,'mini')+'<div><small>NOW PLAYING</small><b>'+esc(song.title)+'</b></div><canvas class="meter" width="160" height="44"></canvas>','now'):''))
- if(song&&!A.previewing())listen()
+ $('#app').hidden=true;lobby.hidden=false;
+ lobby.innerHTML='<div class="stack"><div class="who">'+btn('mail',icon('mail')+'给作者留言')+btn('profile',ava(p.avatar)+esc(p.name))+'</div><img src="media/logo.webp" alt="奶蛙律动">'+
+  '<div class="menu">'+btn('normal',icon('play')+'开始游戏 <small>PLAY</small>','primary')+btn('practice',icon('note')+'自由练习 <small>PRACTICE</small>')+btn('wardrobe',icon('shirt')+'角色衣橱 <small>WARDROBE</small>')+btn('profile',icon('records')+'个人成绩 <small>RECORDS</small>')+'</div>'+
+  '<button data-do="pet">'+frog()+'</button><div class="foot">'+btn('options','游戏设置')+btn('help','玩法说明')+btn('awards','成就收藏')+btn('full','全屏')+'</div>'+(song?btn('previewHome',image(song,'mini')+'<div><small>'+(A.status()==='playing'?'NOW PLAYING':'当前曲目')+'</small><b>'+esc(song.title)+'</b></div><canvas class="meter" width="160" height="44"></canvas>','now'):'')+'</div>'
+}
+function picker(mode){
+ practice=mode==='practice';
+ lobby.hidden=true;$('#app').hidden=false;
+ paint();if(song&&!['playing','loading'].includes(A.status()))listen(true)
 }
 function profile(){
  tickTime();let who=p.avatar;
  const n=Object.values(p.plays).reduce((a,b)=>a+b,0);
  modal('个人主页','<div class="avatars">'+Array.from({length:6},(_,i)=>btn('face'+i,ava(i),p.avatar===i?'selected':'')).join('')+'</div><input id="name" maxlength="16" placeholder="奶蛙玩家" value="'+esc(p.name)+'"><small>玩家编号 '+p.id.slice(0,8)+' · '+syncState+'</small><div class="grid">'+[['演奏',n+' 次'],['前台时长',Math.floor(p.time/60)+' 分钟'],['最高连击',p.metrics.combo||0],['平均准确率',n?(p.sum/n).toFixed(2)+'%':'—'],['全连曲目',p.metrics.ten||0],['AP 曲目',new Set(Object.keys(p.scores).filter(k=>p.scores[k].badge==='AP').map(k=>k.split('/')[0])).size]].map(([k,v])=>'<div class="panel"><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div><small>本浏览器独立存档，清除网站数据会丢失匿名身份。个人音乐保存在本机。</small>'+btn('saveProfile','保存资料','primary')+btn('awards','成就收藏 · '+Object.keys(p.dates).length));
  $('.avatars').onclick=e=>{const b=e.target.closest('button');if(!b)return;who=+b.dataset.do.at(-1);$('.avatars .selected').classList.remove('selected');b.classList.add('selected')};
- $('[data-do=saveProfile]').onclick=()=>{p.avatar=who;p.name=$('#name').value.trim()||'奶蛙玩家';save();close();paint()}
+ $('[data-do=saveProfile]').onclick=()=>{p.avatar=who;p.name=$('#name').value.trim()||'奶蛙玩家';save();paint();back()}
+}
+function wardrobe(){
+ const outfits=['原味耳机','午夜墨镜','金色项链','墨镜 DJ'];
+ modal('角色衣橱','<div class="looks">'+outfits.map((name,i)=>{
+  const worn=p.opts.style===i,locked=i===3&&!p.dates.master;
+  return '<button class="look" data-do="outfit'+i+'" aria-pressed="'+worn+'" aria-disabled="'+locked+'">'+
+   '<div class="mannequin">'+frog(i)+'</div><b>'+name+'</b><small>'+
+   (locked?'神秘小曲全连解锁':worn?'✓ 穿戴中':'换上')+'</small></button>'
+ }).join('')+'</div>')
 }
 function options(){
  modal('游戏设置',['音乐音量','打击音量','判定偏移 / 毫秒','下落时间 / 毫秒','舞台亮度'].map((title,i)=>{
   const [k,a,b,step]=[['volume',0,100,1],['hits',0,100,1],['delay',-250,250,5],['speed',550,1900,50],['brightness',10,100,5]][i];
   return '<label>'+title+'　<output>'+p.opts[k]+'</output><input type="range" min="'+a+'" max="'+b+'" step="'+step+'" data-opt="'+k+'" value="'+p.opts[k]+'"></label>'
- }).join('')+'<h3>角色装扮</h3><div class="grid">'+['原味耳机','午夜墨镜','金色项链','墨镜 DJ'].map((v,i)=>btn('outfit'+i,v,p.opts.style===i?'selected':'')).join('')+'</div><small>电脑按 D F J K，手机点击对应轨道。长条音符按住至结束，Esc 暂停。</small>'+btn('full','切换全屏'));
+ }).join('')+btn('full','切换全屏'));
  box.querySelectorAll('input').forEach(input=>input.oninput=()=>{p.opts[input.dataset.opt]=+input.value;input.previousElementSibling.value=input.value;A.volume(p.opts.volume*.65);save()})
 }
 function awards(i=0){
@@ -239,7 +254,7 @@ async function begin(s=song,secret=false){
  box.onclose=null;modal('准备演奏','<progress></progress><p>'+(secret?'神秘盲盒':esc(s.title))+'</p>');
  try{
   const [buffer,chart]=await Promise.all([A.audio(s),A.charts(s,level)]);
-  if(seq!==loading||!box.open||document.hidden){if(seq===loading)close();return}
+  if(seq!==loading||!box.open||document.hidden){if(seq===loading)back();return}
   close();const lv=level;
   G.start({song:s,blind:secret,chart,level:lv,buffer,cfg,opts:p.opts,figure:frog(),onPause:()=>modal('暂停演奏',btn('resume','继续演奏','primary')+btn('restart','重新开始')+btn('leave','返回选曲'),true),
    onFinish:r=>finish(s,lv,r,secret)})
@@ -258,6 +273,59 @@ function finish(s,l,r,secret){
  paint();modal(secret?'盲盒揭晓':'演奏完成','<div class="line">'+image(s,'mini')+'<h3>'+esc(s.title)+'</h3><b>'+levels[l]+'</b></div><div class="panel" style="text-align:center"><h1 style="color:var(--gold)">'+r.grade+'　'+r.score+' '+r.badge+'</h1>准确率 '+r.accuracy+'%　最高连击 '+r.best+'</div><div class="grid">'+r.counts.map((n,i)=>'<div class="panel">'+['PERFECT','GREAT','GOOD','MISS'][i]+'　'+n+'</div>').join('')+'</div>'+btn(secret?'blind':'start',secret?'再抽一次':'再来一局','primary')+btn('close','返回选曲'));
  if($('#toast').classList.contains('show'))box.append($('#toast'))
 }
+// Each user-visible destination gets a history entry. Repainting a screen
+// (changing outfits, paging mail, changing award groups) stays on that entry.
+const lobby=$('#lobby'), trail=[], visit=id();
+const pages=new Set(['normal','practice','previewHome','wardrobe','profile','options',
+ 'awards','help','mail','inbox','import','blind','start']);
+let historyEnabled=true,goingBack=false;
+function markPage(push){
+ try{history[push?'pushState':'replaceState']({visit,depth:trail.length},'')}
+ catch{historyEnabled=false}
+}
+markPage(false);
+function openPage(action){
+ const nested=box.open&&(action==='inbox'||action==='awards');
+ if(pages.has(action)&&(!box.open||nested)){
+  const entry={action};
+  // Retain actual controls, handlers, draft text and scroll position.
+  if(nested){
+   document.body.append($('#toast'));
+   entry.parent={nodes:Array.from(box.childNodes),scroll:box.scrollTop,title:box.getAttribute('aria-label')};
+  }
+  trail.push(entry);markPage(true)
+ }
+ pick(action)
+}
+function restore(){
+ const entry=trail.pop();
+ if(!entry)return;
+ if(entry.parent){
+  document.body.append($('#toast'));
+  box.replaceChildren(...entry.parent.nodes);
+  box.setAttribute('aria-label',entry.parent.title);
+  box.scrollTop=entry.parent.scroll;
+  return
+ }
+ ++loading;
+ if(G.current()){G.quit();paint()}
+ close();
+ if(!trail.length)home();
+ else returnToPicker()
+}
+function back(){
+ if(goingBack||!trail.length)return;
+ if(!historyEnabled){restore();return}
+ goingBack=true;
+ history.back()
+}
+window.addEventListener('popstate',e=>{
+ goingBack=false;
+ if(e.state?.visit!==visit)return;
+ if($('#stage')&&box.open){markPage(true);return}
+ while(trail.length>e.state.depth)restore();
+ if(e.state.depth!==trail.length)markPage(false)
+});
 function pick(action){
  const num=+action.at(-1);
  if(action.startsWith('song'))return select(shown[+action.slice(4)]);
@@ -269,13 +337,13 @@ function pick(action){
  if(action.startsWith('lv')){level=num;return paint()}
  if(action.startsWith('group'))return awards(num);
  if(action.startsWith('box')){level=num;return begin(lastBlind,true)}
- if(action.startsWith('outfit')){if(num===3&&!p.dates.master)return toast('全连一首神秘小曲后解锁');p.opts.style=num;save();paint();return options()}
+ if(action.startsWith('outfit')){if(num===3&&!p.dates.master)return toast('全连一首神秘小曲后解锁');p.opts.style=num;save();paint();return wardrobe()}
  switch(action){
- case 'home':return home();
- case 'normal':case 'practice':practice=action==='practice';close();paint();if(!A.previewing())listen();return;
- case 'previewHome':close();return;
- case 'help':return modal('玩法说明','电脑使用 D F J K，手机直接触碰四条轨道。音符到达白线时按下，长条按到尾端。方向键左右切歌、上下切换难度。练习模式不计成绩。'+btn('home','返回主菜单'));
- case 'close':loading++;close();return returnToPicker();
+ case 'home':case 'close':case 'leave':return back();
+ case 'normal':case 'practice':case 'previewHome':return picker(action);
+ case 'wardrobe':return wardrobe();
+ case 'help':return modal('玩法说明','电脑使用 D F J K，手机直接触碰四条轨道。音符到达白线时按下，长条按到尾端。方向键左右切歌、上下切换难度。练习模式不计成绩。' );
+
  case 'options':return options();
  case 'awards':return awards();
  case 'mail':return mail();
@@ -295,7 +363,7 @@ function pick(action){
  case 'start':case 'retryplay':return begin();
  case 'pause':return G.pause();
  case 'resume':close();return G.resume();
- case 'leave':close();G.quit();paint();return returnToPicker();
+
  case 'restart':{const r=G.current();G.quit();return begin(r.song,r.blind)}
  case 'full':{
    const el=document.documentElement;
@@ -309,7 +377,8 @@ function pick(action){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-do]');if(!b)return;
- A.unlock();pick(b.dataset.do);
+ if(goingBack)return;
+ A.unlock();openPage(b.dataset.do);
  if(!G.current()&&!returning&&A.status()==='blocked'&&b.dataset.do!=='preview')listen(true)
 });
 function resumeOnGesture(){
@@ -334,28 +403,29 @@ $('#file').onchange=async e=>{
  for(const f of files)try{
   const s=await A.addFile(f,tag,v=>msg.textContent=v);songs.push(s);added++;award({imported:1})
  }catch(e){err.push(f.name+' · '+(e.message||'无法解码'))}
- source=2;genre='全部';query.value='';order=0;paint(true);
- modal('导入完成','新增 '+added+' 首。'+esc(err.join(' / '))+btn('close','返回我的音乐','primary'))
+ if(added){source=2;genre='全部';query.value='';order=0;paint(true)}
+ modal('导入完成','新增 '+added+' 首。'+esc(err.join(' / '))+btn('close',added?'返回我的音乐':'返回选曲','primary'))
 };
 window.addEventListener('keydown',e=>{
  if(G.current()||e.target===query||e.repeat||e.isComposing)return;
- if(box.open){
-  if(box.classList.contains('lobby')&&e.code==='Enter'){e.preventDefault();pick('normal')}
+ if(box.open)return;
+ if(!lobby.hidden){
+  if(e.code==='Enter'&&!e.target.closest('button')){e.preventDefault();openPage('normal')}
   return
  }
  if(e.ctrlKey&&e.code==='KeyF'){e.preventDefault();query.focus();return}
- if(e.code==='Escape')return home();
+ if(e.code==='Escape'){e.preventDefault();return back()}
  if(e.code.startsWith('Arrow'))e.preventDefault();
  if(e.code==='ArrowLeft'||e.code==='ArrowRight')choose(e.code==='ArrowLeft'?-1:1);
  if(e.code==='ArrowUp'||e.code==='ArrowDown'){level=(level+(e.code==='ArrowUp'?2:1))%3;paint()}
- if(e.code==='Enter'&&!e.target.closest('button:focus-visible')){e.preventDefault();begin()}
+ if(e.code==='Enter'&&!e.target.closest('button:focus-visible')){e.preventDefault();openPage('start')}
 });
 async function boot(){
  $('#msg').textContent='正在读取曲库…';
  cfg=await (await fetch('game.json')).json();
  $('#progress').value=1;
  songs=[...cfg.tracks];
- paint();$('#loading').hidden=true;$('#app').hidden=false;
+ song=songs[0];home();$('#loading').hidden=true;
  requestAnimationFrame(animateMenu);
  if('serviceWorker'in navigator){
   const sw=navigator.serviceWorker,previous=sw.controller;
@@ -366,7 +436,7 @@ async function boot(){
  }
  A.localSongs().then(extra=>{
   const existing=new Set(songs.map(s=>s.id));
-  if(extra.length){songs.push(...extra.filter(s=>!existing.has(s.id)));if(!G.current())paint()}
+  if(extra.length){songs.push(...extra.filter(s=>!existing.has(s.id)));if(!G.current()&&lobby.hidden)paint()}
  }).catch(()=>{});
  const first=!loadProfile();
  if(first){p.dates.hello=new Date().toLocaleDateString('sv-SE');p.metrics.hello=1;save()}
@@ -392,15 +462,15 @@ function animateMenu(now){
  requestAnimationFrame(animateMenu);
  if(document.hidden||G.current()||!song||now-lastFrame<32)return;
  lastFrame=now;
- const lobby=box.open&&box.classList.contains('lobby');
- if(box.open&&!lobby)return;
- const panel=lobby?box:$('#album'),actor=panel.querySelector('.frog');
+ if(box.open)return;
+ const atHome=!lobby.hidden;
+ const panel=atHome?lobby:$('#album'),actor=panel.querySelector('.frog');
  if(!actor)return;
  const pos=A.previewTime(song,bins),active=pos!==null;
  const beat=active?(pos-song.phase)/song.beat:now/720;
  const count=Math.floor(beat),step=(count%8+8)%8;
  const steps=danceSteps[song.dance]||danceSteps.swing;
- const pose=lobby?(step===6?1:0):active?steps[step]:[0,1,1,0,0,2,1,0][step];
+ const pose=atHome?(step===6?1:0):active?steps[step]:[0,1,1,0,0,2,1,0][step];
  const swing=Math.sin(beat*Math.PI/2),lift=Math.sin(beat*Math.PI)**2;
  const dx=song.dance==='robot'&&active?Math.tanh(3*swing):swing;
  const jump=pose===2?11:song.dance==='bounce'?6:2.6;
@@ -408,17 +478,17 @@ function animateMenu(now){
  if(now>petUntil){
   if(actor.dataset.pose!=pose)actor.dataset.pose=pose;
   actor.style.backgroundPosition=frame%3*50+'% '+(frame>=3?'100%':'0%');
-  actor.style.transform='translate('+(dx*(lobby?1.5:4))+'%,'+(-lift*jump)+'%) rotate('+(dx*(pose?6:3))+'deg) scaleX('+(step>=4&&pose&&!lobby?-1:1)+')';
+  actor.style.transform='translate('+(dx*(atHome?1.5:4))+'%,'+(-lift*jump)+'%) rotate('+(dx*(pose?6:3))+'deg) scaleX('+(step>=4&&pose&&!atHome?-1:1)+')';
  }
  const meter=panel.querySelector('.meter');
  if(!meter)return;
  const ctx=meter.getContext('2d');ctx.clearRect(0,0,160,44);
- ctx.fillStyle=lobby?'#87ffdb':song.color;
+ ctx.fillStyle=atHome?'#87ffdb':song.color;
  for(let i=0;i<32;i++){
   const h=active?Math.max(3,41*(bins[1+Math.floor(i*i/12)]/255)**2):3;
   ctx.fillRect(i*5,44-h,3.5,h)
  }
- if(!lobby){
+ if(!atHome){
   const title=active?'暂停播放':'播放';
   if(meter.parentElement.title!==title){
    meter.parentElement.title=title;meter.parentElement.setAttribute('aria-label',title)
