@@ -10,7 +10,16 @@ const btn=(k,v,cl='')=>'<button type="button" class="'+cl+'" data-do="'+esc(k)+'
 const ava=n=>'<div class="ava" style="background-position:'+n%3*50+'% '+(n>2?100:0)+'%"></div>';
 const frog=()=>'<div class="frog '+['','shades','gold','dj'][p.opts.style]+'"></div>';
 const cover=(s,small=false)=>s.local?'media/icon.webp':'media/'+s.file+(small?'-s':'')+'.webp';
-const image=(s,cl='',small=false)=>'<img alt="" class="'+cl+'" src="'+cover(s,small)+'" '+(small?'loading="lazy"':'')+'>';
+const image=(s,cl='',small=false)=>'<img alt="" decoding="async" class="'+cl+'" '+(small?'data-thumb':'src')+'="'+cover(s,small)+'">';
+const thumbnails=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+ for(const e of entries)if(e.isIntersecting){e.target.src=e.target.dataset.thumb;thumbnails.unobserve(e.target)}
+},{rootMargin:'36px 0px'}):null;
+function observeCovers(){
+ thumbnails?.disconnect();
+ document.querySelectorAll('img[data-thumb]').forEach(i=>{
+  if(!thumbnails)i.src=i.dataset.thumb;else thumbnails.observe(i)
+ })
+}
 const duration=n=>Math.floor((n+500)/60000)+':'+String(Math.floor((n+500)%60000/1000)).padStart(2,'0');
 const rec=(s,l=level)=>p.scores[s.id+'/'+l]||{};
 const id=()=>crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));
@@ -24,7 +33,7 @@ function loadProfile(){
  try{return JSON.parse(storage.naiwaProfile||'null')}catch{return null}
 }
 let p=loadProfile()||{id:id(),name:'奶蛙玩家',avatar:0,opts:{volume:68,hits:25,delay:0,speed:1100,style:0,brightness:60},scores:{},fav:[],recent:[],plays:{},time:0,dates:{},metrics:{},streak:0,mystery:[],sum:0};
-let cfg,songs=[],shown=[],song,level=1,genre='全部',source=0,order=0,loading=0,rev=Number(storage.naiwaRev||0),syncTimer,dirty=storage.naiwaDirty==='1',saving=false,syncState='仅此浏览器',lastBeat=Date.now(),timer,albumKey,blindQueue=[],lastBlind,petHits=[],letterDraft,mailPage=0;
+let returning=false,cfg,songs=[],shown=[],song,level=1,genre='全部',source=0,order=0,loading=0,rev=Number(storage.naiwaRev||0),syncTimer,dirty=storage.naiwaDirty==='1',saving=false,syncState='仅此浏览器',lastBeat=Date.now(),timer,albumKey,blindQueue=[],lastBlind,petHits=[],letterDraft,mailPage=0;
 function toast(s){const n=$('#toast');(box.open?box:document.body).append(n);n.textContent=s;n.className='show';clearTimeout(timer);timer=setTimeout(()=>n.className='',2200)}
 function modal(title,html,lock=false){
  box.classList.toggle('lobby',title==='奶蛙律动');
@@ -57,7 +66,16 @@ function tickTime(){
  lastBeat=document.hidden?0:now
 }
 setInterval(tickTime,60000);window.addEventListener('pagehide',tickTime);
-document.addEventListener('visibilitychange',()=>{tickTime();if(document.hidden)A.stop()});
+let backgroundSong;
+document.addEventListener('visibilitychange',()=>{
+ tickTime();
+ if(document.hidden){
+  backgroundSong=['loading','playing'].includes(A.status())?A.previewing():null;
+  if(backgroundSong)A.pausePreview()
+ }else if(backgroundSong&&backgroundSong===song?.id&&!G.current()){
+  backgroundSong=null;listen(true)
+ }
+});
 window.addEventListener('online',sync);
 function award(values={}){
  const m=p.metrics,newNames=[];
@@ -97,26 +115,43 @@ function paint(reset=false){
  $('#blind').hidden=genre!=='神秘小曲';
  $('#levels').innerHTML=levels.map((s,i)=>btn('lv'+i,s,i===level?'selected':'')).join('');
  music.innerHTML=shown.map((s,i)=>btn('song'+i,image(s,'',true)+'<div><span class="cut">'+esc(s.title)+'</span><small class="cut">'+esc(s.artist)+s.genres.map(g=>'<span class="genreTag">'+esc(g)+'</span>').join('')+'</small></div>'+(s.new&&!p.plays[s.id]?'<span class="tag">NEW</span>':'')+(p.fav.includes(s.id)?'♥':'')+'<small>'+duration(s.length)+'</small><em>'+(rec(s).grade||'—')+'</em>','row '+(song===s?'active':''))).join('')||'<div class="panel">没有匹配的歌曲。试试其他分类或关键词。</div>';
+ observeCovers();
  if(reset)music.scrollTop=0;
  $('#start').disabled=!song;
  const mystery=genre==='神秘小曲';
  $('#app').classList.toggle('night',mystery);
  document.documentElement.style.setProperty('--accent',mystery?'#d2aeff':song?.color||'#87ffdb');
- $('#wash').style.backgroundImage='url('+(mystery?'media/mystery_stage.webp':song?cover(song):'media/stage.webp')+')';
- if(!song){$('#album').innerHTML=btn('reset','查看全部歌曲');$('#best').textContent='';A.stop();return}
+ $('#wash').style.backgroundImage=matchMedia('(max-width:760px)').matches?'none':'url('+(mystery?'media/mystery_stage.webp':song?cover(song):'media/stage.webp')+')';
+ if(!song){$('#album').innerHTML=btn('reset','查看全部歌曲');$('#best').textContent='';albumKey=null;A.stop();return}
  document.documentElement.style.setProperty('--beat',song.beat+'ms');
  const b=rec(song);
  $('#best').innerHTML='个人最佳　<strong>'+(b.score??'—')+'</strong>　　准确率　<strong>'+(b.grade?b.accuracy.toFixed(2)+'% '+b.badge:'—')+'</strong><span>'+(song.local?'我的音乐':'精选曲库')+'</span>';
- $('#album').innerHTML='<div class="shelf"><div class="disc"></div>'+image(song,'cover')+'<button data-do="pet" id="pet" aria-label="奶蛙">'+frog()+'</button></div><div class="line"><h2 class="cut">'+esc(song.title)+'</h2>'+btn('fav',icon('heart'),'heart '+(p.fav.includes(song.id)?'on':''))+'</div><div class="tags"><small>'+esc(song.artist)+'</small>'+song.genres.map(g=>'<span class="tag">'+esc(g)+'</span>').join('')+'</div><div class="actions">'+'<button data-do="preview" aria-label="试听"><canvas class="meter" width="160" height="44"></canvas></button>'+btn('shuffle','随机选歌')+btn('prev','‹')+btn('next','›')+'</div>';
- if(albumKey!==song.id&&A.previewing()!==song.id)A.stop();albumKey=song.id
+ $('#album').innerHTML='<div class="shelf"><div class="disc"></div><button type="button" id="coverPlay" data-do="preview">'+image(song,'cover')+'<span role="status"></span></button><button data-do="pet" id="pet" aria-label="奶蛙">'+frog()+'</button></div><div class="line"><h2 class="cut">'+esc(song.title)+'</h2>'+btn('fav',icon('heart'),'heart '+(p.fav.includes(song.id)?'on':''))+'</div><div class="tags"><small>'+esc(song.artist)+'</small>'+song.genres.map(g=>'<span class="tag">'+esc(g)+'</span>').join('')+'</div><div class="actions">'+'<button data-do="preview" aria-label="试听"><canvas class="meter" width="160" height="44"></canvas></button>'+btn('shuffle','随机选歌')+btn('prev','‹')+btn('next','›')+'</div>';
+ const changed=albumKey!==song.id;albumKey=song.id;
+ if(changed&&!box.open&&!G.current()&&!returning)listen();
+ showPlayback()
 }
-function listen(){
- if(!song)return;A.preview(song,p.opts.volume*.65,toast);
-
+function listen(force=false){
+ if(!song||G.current())return;
+ A.preview(song,p.opts.volume*.65,shown[(shown.indexOf(song)+1)%shown.length],force)
 }
+function showPlayback(){
+ const button=$('#coverPlay');if(!button)return;
+ const state=A.status();
+ const label={playing:'Ⅱ  循环',paused:'▶  继续',loading:'加载中…',error:'↻  重试',blocked:'▶  播放',idle:'▶  播放'}[state];
+ button.dataset.state=state;button.setAttribute('aria-label',state==='playing'?'暂停播放':label);
+ button.querySelector('span').textContent=label
+}
+document.addEventListener('playerstate',showPlayback);
+function returnToPicker(){
+ if(!G.current()&&!box.open&&returning){
+  returning=false;listen(true)
+ }
+}
+box.addEventListener('close',returnToPicker);
 function select(s){
  if(!s)return;
- song=s;paint();listen();
+ song=s;paint();if(['paused','blocked','error'].includes(A.status()))listen(true);
  const r=$('.row.active');if(r){const y=r.offsetTop-music.offsetTop;if(y<music.scrollTop||y+r.clientHeight>music.scrollTop+music.clientHeight)music.scrollTop=y-45}
 }
 function choose(step){select(shown[(shown.indexOf(song)+step+shown.length)%shown.length])}
@@ -133,7 +168,7 @@ function pet(){
 function home(){
  modal('奶蛙律动','<div class="who">'+btn('mail',icon('mail')+'给作者留言')+btn('profile',ava(p.avatar)+esc(p.name))+'</div><img src="media/logo.webp" alt="奶蛙律动">'+
   '<div class="menu">'+btn('normal',icon('play')+'开始游戏 <small>PLAY</small>','primary')+btn('practice',icon('note')+'自由练习 <small>PRACTICE</small>')+btn('options',icon('shirt')+'角色衣橱 <small>WARDROBE</small>')+btn('profile',icon('records')+'个人成绩 <small>RECORDS</small>')+'</div>'+
-  '<button data-do="pet">'+frog()+'</button><div class="foot">'+btn('options','游戏设置')+btn('help','玩法说明')+btn('awards','成就收藏')+btn('full','全屏')+'</div>'+(song?btn('previewHome',image(song,'',true)+'<div><small>NOW PLAYING</small><b>'+esc(song.title)+'</b></div><canvas class="meter" width="160" height="44"></canvas>','now'):''))
+  '<button data-do="pet">'+frog()+'</button><div class="foot">'+btn('options','游戏设置')+btn('help','玩法说明')+btn('awards','成就收藏')+btn('full','全屏')+'</div>'+(song?btn('previewHome',image(song,'mini')+'<div><small>NOW PLAYING</small><b>'+esc(song.title)+'</b></div><canvas class="meter" width="160" height="44"></canvas>','now'):''))
  if(song&&!A.previewing())listen()
 }
 function profile(){
@@ -197,13 +232,13 @@ function blind(){
  const pool=blindQueue.length>1?blindQueue.filter(s=>s!==lastBlind):blindQueue;
  lastBlind=pool[Math.floor(Math.random()*pool.length)];if(!lastBlind)return;
  blindQueue=blindQueue.filter(s=>s!==lastBlind);
- A.stop();modal('神秘盲盒','<div style="font-size:80px;text-align:center;color:var(--gold)">?</div><p>演奏结束后揭晓曲目</p>'+levels.map((s,i)=>btn('box'+i,s,i===level?'primary':'')).join(''))
+ returning=true;A.stop();modal('神秘盲盒','<div style="font-size:80px;text-align:center;color:var(--gold)">?</div><p>演奏结束后揭晓曲目</p>'+levels.map((s,i)=>btn('box'+i,s,i===level?'primary':'')).join(''))
 }
 async function begin(s=song,secret=false){
- if(!s)return;A.unlock();A.stop();close();const seq=++loading;
+ if(!s)return;returning=true;A.unlock();A.stop();close();const seq=++loading;
  box.onclose=null;modal('准备演奏','<progress></progress><p>'+(secret?'神秘盲盒':esc(s.title))+'</p>');
  try{
-  const [buffer,chart]=await Promise.all([A.audio(s),A.charts(s)]);
+  const [buffer,chart]=await Promise.all([A.audio(s),A.charts(s,level)]);
   if(seq!==loading||!box.open||document.hidden){if(seq===loading)close();return}
   close();const lv=level;
   G.start({song:s,blind:secret,chart,level:lv,buffer,cfg,opts:p.opts,figure:frog(),onPause:()=>modal('暂停演奏',btn('resume','继续演奏','primary')+btn('restart','重新开始')+btn('leave','返回选曲'),true),
@@ -240,7 +275,7 @@ function pick(action){
  case 'normal':case 'practice':practice=action==='practice';close();paint();if(!A.previewing())listen();return;
  case 'previewHome':close();return;
  case 'help':return modal('玩法说明','电脑使用 D F J K，手机直接触碰四条轨道。音符到达白线时按下，长条按到尾端。方向键左右切歌、上下切换难度。练习模式不计成绩。'+btn('home','返回主菜单'));
- case 'close':loading++;return close();
+ case 'close':loading++;close();return returnToPicker();
  case 'options':return options();
  case 'awards':return awards();
  case 'mail':return mail();
@@ -253,14 +288,14 @@ function pick(action){
  case 'reset':source=0;genre='全部';query.value='';return paint(true);
  case 'sort':order=(order+1)%3;return paint();
  case 'fav':p.fav=p.fav.includes(song.id)?p.fav.filter(i=>i!==song.id):[...p.fav,song.id];award();return paint();
- case 'preview':if(A.previewing()){A.stop();return paint()}return listen();
+ case 'preview':if(['playing','loading'].includes(A.status()))return A.pausePreview();return listen(true);
  case 'prev':return choose(-1);
  case 'next':return choose(1);
  case 'shuffle':return choose(1+Math.floor(Math.random()*Math.max(1,shown.length-1)));
  case 'start':case 'retryplay':return begin();
  case 'pause':return G.pause();
  case 'resume':close();return G.resume();
- case 'leave':close();G.quit();return paint();
+ case 'leave':close();G.quit();paint();return returnToPicker();
  case 'restart':{const r=G.current();G.quit();return begin(r.song,r.blind)}
  case 'full':{
    const el=document.documentElement;
@@ -274,8 +309,14 @@ function pick(action){
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-do]');if(!b)return;
- A.unlock();pick(b.dataset.do)
+ A.unlock();pick(b.dataset.do);
+ if(!G.current()&&!returning&&A.status()==='blocked'&&b.dataset.do!=='preview')listen(true)
 });
+function resumeOnGesture(){
+ if(A.status()==='blocked'&&!returning&&!G.current())listen(true)
+}
+document.addEventListener('WeixinJSBridgeReady',resumeOnGesture);
+document.addEventListener('click',e=>{if(!e.target.closest('[data-do]'))resumeOnGesture()});
 query.oninput=()=>paint(true);
 query.onkeydown=e=>{if(!e.isComposing&&['Enter','Escape'].includes(e.key)){e.stopPropagation();query.blur()}};
 let wheelAt=0;
@@ -287,7 +328,7 @@ music.addEventListener('wheel',e=>{
 $('#genres').addEventListener('wheel',e=>{if(e.deltaY&&!e.ctrlKey){e.preventDefault();e.currentTarget.scrollLeft+=e.deltaY}},{passive:false});
 $('#file').onchange=async e=>{
  const files=Array.from(e.target.files),tag=$('#localGenre').value;e.target.value='';
- if(!files.length)return;A.stop();let added=0,err=[];
+ if(!files.length)return;returning=true;A.stop();let added=0,err=[];
  modal('导入音乐','<progress></progress><p id="stage"></p>',true);
  const msg=$('#stage');
  for(const f of files)try{
@@ -310,12 +351,23 @@ window.addEventListener('keydown',e=>{
  if(e.code==='Enter'&&!e.target.closest('button:focus-visible')){e.preventDefault();begin()}
 });
 async function boot(){
- let count=0;
- const progress=()=>$('#progress').value=++count;
- const init=['media/avatars.webp','media/frog.webp','media/logo.webp'].map(async url=>{const img=new Image();img.src=url;await img.decode?.().catch(()=>{});progress()});
- cfg=await (await fetch('game.json')).json();progress();await Promise.all(init);
- songs=[...cfg.tracks,...await A.localSongs().catch(()=>[])];
+ $('#msg').textContent='正在读取曲库…';
+ cfg=await (await fetch('game.json')).json();
+ $('#progress').value=1;
+ songs=[...cfg.tracks];
  paint();$('#loading').hidden=true;$('#app').hidden=false;
+ requestAnimationFrame(animateMenu);
+ if('serviceWorker'in navigator){
+  const sw=navigator.serviceWorker,previous=sw.controller;
+  sw.addEventListener('controllerchange',()=>{
+   if(previous&&previous!==sw.controller)toast('已下载更新，下次打开生效')
+  });
+  sw.register('sw.js',{updateViaCache:'none'}).catch(()=>{})
+ }
+ A.localSongs().then(extra=>{
+  const existing=new Set(songs.map(s=>s.id));
+  if(extra.length){songs.push(...extra.filter(s=>!existing.has(s.id)));if(!G.current())paint()}
+ }).catch(()=>{});
  const first=!loadProfile();
  if(first){p.dates.hello=new Date().toLocaleDateString('sv-SE');p.metrics.hello=1;save()}
  if(storage.temporary)toast('浏览器未允许持久存储，本次记录仅当前页面有效');
@@ -329,17 +381,17 @@ async function boot(){
   }catch{}
  }else sync();
  if(!p.dates.hello)award({hello:1});
- requestAnimationFrame(animateMenu);
- if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})
+
 }
-boot().catch(e=>{$('#msg').textContent='加载失败，请检查网络并刷新';console.error(e)})
+boot().catch(()=>{$('#msg').innerHTML='曲库加载失败，请检查网络 <button onclick="location.reload()">重试</button>'})
 
 const danceSteps={wave:[1,1,0,2,1,1,2,0],swing:[0,1,0,2,0,1,1,0],bounce:[0,2,0,2,1,0,2,0],robot:[0,1,0,1,2,0,1,0]};
 const bins=new Uint8Array(128);
-let petUntil=0;
+let petUntil=0,lastFrame=0;
 function animateMenu(now){
  requestAnimationFrame(animateMenu);
- if(document.hidden||G.current()||!song)return;
+ if(document.hidden||G.current()||!song||now-lastFrame<32)return;
+ lastFrame=now;
  const lobby=box.open&&box.classList.contains('lobby');
  if(box.open&&!lobby)return;
  const panel=lobby?box:$('#album'),actor=panel.querySelector('.frog');
@@ -366,9 +418,30 @@ function animateMenu(now){
   ctx.fillRect(i*5,44-h,3.5,h)
  }
  if(!lobby){
-  const title=active?'停止试听':'试听';
+  const title=active?'暂停播放':'播放';
   if(meter.parentElement.title!==title){
    meter.parentElement.title=title;meter.parentElement.setAttribute('aria-label',title)
   }
  }
 }
+
+// Keyboard, rotation and embedded browser toolbars can change the visible
+// area without changing layout viewport units.
+let resizeFrame;
+function fitViewport(){
+ cancelAnimationFrame(resizeFrame);
+ resizeFrame=requestAnimationFrame(()=>{
+  const v=window.visualViewport;
+  if(v&&v.scale!==1)return;
+  const h=Math.round(v?.height||innerHeight),root=document.documentElement;
+  root.style.setProperty('--view',h+'px');
+  root.style.setProperty('--vtop',Math.round(v?.offsetTop||0)+'px');
+  root.classList.toggle('compact',h<750);
+  root.classList.toggle('short',h<620);
+  root.classList.toggle('keyboard',h<550&&document.activeElement===query)
+ })
+}
+for(const e of ['resize','orientationchange','focusin','focusout','pageshow'])window.addEventListener(e,fitViewport);
+window.visualViewport?.addEventListener('resize',fitViewport);
+window.visualViewport?.addEventListener('scroll',fitViewport);
+fitViewport()

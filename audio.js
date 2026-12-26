@@ -1,15 +1,17 @@
 // All chart and judgement times are milliseconds on a single AudioContext clock.
-let context,stream,gain,analyser,previewOrigin,serial=0,cache,previewId,previewTimer;
+let context,stream,gain,cache;
 const samples={}, voices=new Set();
 export function unlock(){
+ if(!window.AudioContext&&!window.webkitAudioContext)return;
  if(!context)context=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
  if(context.state!=='running')context.resume().catch(()=>{});
- if(!samples.started){
-  samples.started=true;
-  for(const key of ['0_perfect','0_great','0_good','0_tap','0_tail','button','fc'])
-   fetch('media/'+key+'.wav').then(r=>r.arrayBuffer()).then(raw=>context.decodeAudioData(raw)).then(b=>samples[key]=b).catch(()=>{});
- }
  return context;
+}
+export function loadHits(){
+ if(samples.started)return;
+ samples.started=true;
+ for(const key of ['0_perfect','0_great','0_good','0_tap','0_tail','fc'])
+  fetch('media/'+key+'.wav').then(r=>r.arrayBuffer()).then(raw=>context.decodeAudioData(raw)).then(b=>samples[key]=b).catch(()=>{});
 }
 export function sound(key,amount){
  if(!context||!samples[key]||!amount)return;
@@ -19,56 +21,157 @@ export function sound(key,amount){
  for(const v of voices)v.gain.value=Math.min(v.gain.value,amount/100/voices.size);
  s.start()
 }
+
+// Selection uses one reusable streaming element. Formal rounds schedule a
+// decoded buffer on the same context, with a separate, sample-accurate clock.
+let player,meter,fader,active,blobURL,serial=0,target=0,requested=false;
+let warmTimer,warmFetch,fadeTimer,neighbor,state='idle';
+const url=s=>'media/'+s.file+'.mp3';
+function update(next){
+ state=next;
+ document.body.classList.toggle('playing',next==='playing');
+ document.dispatchEvent(new Event('playerstate'))
+}
+function ramp(value,duration){
+ const param=fader.gain,t=context.currentTime;
+ param.cancelScheduledValues(t);param.setValueAtTime(param.value,t);
+ param.linearRampToValueAtTime(value,t+duration)
+}
+function init(){
+ unlock();
+ if(player)return;
+ player=new Audio();player.loop=true;player.preload='none';
+ player.setAttribute('playsinline','');player.setAttribute('webkit-playsinline','');
+ meter=context.createAnalyser();meter.fftSize=256;meter.smoothingTimeConstant=.4;
+ fader=context.createGain();fader.gain.value=0;
+ context.createMediaElementSource(player).connect(meter).connect(fader).connect(context.destination);
+ context.addEventListener('statechange',()=>{
+  if(context.state==='running'&&state==='blocked'&&requested&&!document.hidden)
+   startSelection(++serial,active,neighbor)
+ });
+ player.onwaiting=()=>{if(requested&&!fadeTimer)update('loading')};
+ player.onplaying=()=>{
+  if(!requested||fadeTimer||player.paused)return;
+  if(context.state!=='running')return;
+  ramp(target,.14);update('playing')
+ };
+ player.onerror=()=>{if(requested&&player.hasAttribute('src')&&!fadeTimer)update('error')};
+}
+function clearWarm(){
+ clearTimeout(warmTimer);warmFetch?.abort();warmFetch=null
+}
+function warm(next){
+ clearWarm();
+ const net=navigator.connection;
+ if(!next||next.local||next.id===active?.id||net?.saveData||net?.type==='cellular'||
+    (net?.type!=='wifi'&&!(net?.effectiveType==='4g'&&net.downlink>=5)))return;
+ warmTimer=setTimeout(async()=>{
+  if(state!=='playing'||document.hidden||!navigator.serviceWorker?.controller)return;
+  warmFetch=new AbortController();
+  try{
+   const res=await fetch(url(next),{priority:'low',signal:warmFetch.signal});
+   if(res.ok)await res.blob()
+  }catch{/* Optional warmup must never interrupt playback. */}
+ },9000)
+}
+function release(){
+ if(!player)return;
+ player.pause();player.removeAttribute('src');player.load();
+ if(blobURL){URL.revokeObjectURL(blobURL);blobURL=null}
+}
+async function startSelection(seq,song,next){
+ if(seq!==serial||!requested)return;
+ try{
+  if(!player.hasAttribute('src')){
+   if(song.local){
+    const file=await localFile(song.id);
+    if(seq!==serial)return;
+    player.src=blobURL=URL.createObjectURL(file)
+   }else player.src=url(song)
+  }
+  update('loading');
+  await player.play();
+  if(seq!==serial)return;
+  if(context.state!=='running'){
+   await Promise.race([context.resume().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1200))]);
+   if(seq!==serial)return;
+   if(context.state!=='running'){player.pause();update('blocked');return}
+  }
+  if(seq===serial&&requested&&context.state==='running'&&!player.paused){
+   if(state!=='playing'){ramp(target,.14);update('playing')}
+   warm(next)
+  }
+ }catch(e){
+  if(seq===serial)update(e.name==='NotAllowedError'?'blocked':'error')
+ }
+}
+export function preview(song,n,next,force=false){
+ if(!song||document.hidden)return;
+ if(!window.AudioContext&&!window.webkitAudioContext){update('error');return}
+ const same=active?.id===song.id;
+ if(same&&!force&&['playing','loading','paused'].includes(state))return;
+ init();clearWarm();
+ const seq=++serial;
+ const changing=!same||state==='error';
+ active=song;neighbor=next;requested=true;target=n/100;
+ clearTimeout(fadeTimer);fadeTimer=null;
+ const run=()=>{
+  fadeTimer=null;
+  if(seq!==serial)return;
+  if(changing&&player.hasAttribute('src'))release();
+  if(context.state==='suspended'&&navigator.userActivation&&!navigator.userActivation.hasBeenActive){update('blocked');return}
+  fader.gain.cancelScheduledValues(context.currentTime);fader.gain.value=0;
+  startSelection(seq,song,next)
+ };
+ if(changing&&!player.paused){
+  ramp(0,.055);update('loading');fadeTimer=setTimeout(run,60)
+ }else run()
+}
+export function pausePreview(){
+ if(!active)return;
+ ++serial;requested=false;clearWarm();
+ if(fadeTimer){clearTimeout(fadeTimer);fadeTimer=null;release()}
+ player.pause();ramp(0,.015);update('paused')
+}
+export const previewing=()=>active?.id;
+export const status=()=>state;
 export function stop(){
- serial++;clearTimeout(previewTimer);previewId=null;
+ ++serial;requested=false;active=null;clearWarm();clearTimeout(fadeTimer);fadeTimer=null;
+ if(player?.hasAttribute('src'))release();
  if(stream){
   const t=context.currentTime;
   gain.gain.cancelScheduledValues(t);gain.gain.setTargetAtTime(0,t,.016);
-  stream.onended=null;try{stream.stop(t+.075)}catch{}
+  try{stream.stop(t+.075)}catch{}
   stream=null
  }
- document.body.classList.remove('playing')
+ update('idle')
 }
 export async function audio(song){
- unlock();
+ unlock();loadHits();
  if(cache?.id===song.id)return cache.promise;
+ cache?.controller.abort();
+ const controller=new AbortController();
  const promise=(async()=>{
-  const raw=song.local?await (await localFile(song.id)).arrayBuffer():await (await fetch('media/'+song.file+'.mp3')).arrayBuffer();
+  const raw=song.local?await (await localFile(song.id)).arrayBuffer():await (await fetch(url(song),{signal:controller.signal})).arrayBuffer();
   return context.decodeAudioData(raw)
  })();
- cache={id:song.id,promise};
+ cache={id:song.id,promise,controller};
  try{return await promise}catch(e){if(cache?.promise===promise)cache=null;throw e}
 }
 export function play(buffer,volume,delay=0,offset=0){
  stream=context.createBufferSource();gain=context.createGain();stream.buffer=buffer;
- stream.connect(gain);
- if(previewId){
-  analyser=context.createAnalyser();analyser.fftSize=256;
-  gain.connect(analyser).connect(context.destination)
- }else gain.connect(context.destination);
+ stream.connect(gain).connect(context.destination);
  const start=context.currentTime+delay;
  gain.gain.setValueAtTime(0,start);
  gain.gain.linearRampToValueAtTime(volume/100,start+(delay?.01:.16));
  stream.start(start,offset);return start-offset
 }
 export const clock=()=>context.currentTime;
-export function volume(n){if(stream)gain.gain.setTargetAtTime(n/100,context.currentTime,.025)}
+export function volume(n){target=n/100;if(state==='playing')ramp(target,.025)}
 export function previewTime(song,bins){
- if(!stream||song?.id!==previewId||!analyser)return null;
- analyser.getByteFrequencyData(bins);
- return (context.currentTime-previewOrigin)*1000
-}
-export function previewing(){return previewId}
-export async function preview(song,n,fail){
- stop();if(!song)return;
- const id=serial;previewId=song.id;
- try{
-  const b=await audio(song);if(serial!==id)return;
-  previewOrigin=play(b,n,0,Math.max(0,Math.min(song.preview_ms/1000,b.duration-2)));
-  document.body.classList.add('playing');
-  stream.onended=()=>{if(id===serial)stop()};
-  previewTimer=setTimeout(()=>{if(id===serial)stop()},18000)
- }catch{if(id===serial){stop();fail('无法试听，请检查网络或文件')}}
+ if(state!=='playing'||song?.id!==active?.id)return null;
+ meter.getByteFrequencyData(bins);
+ return player.currentTime*1000
 }
 let database;
 function db(){
@@ -86,7 +189,13 @@ async function transact(action,arg){
 }
 async function localFile(id){return (await transact('get',id)).blob}
 export async function localSongs(){return (await transact('getAll')).map(s=>s.track)}
-export async function charts(s){return s.local?(await transact('get',s.id)).chart:await (await fetch('media/'+s.file+'.json')).json()}
+export async function charts(s,level){
+ if(s.local)return (await transact('get',s.id)).chart;
+ const r=await fetch('media/'+s.file+'-'+level+'.json');
+ if(!r.ok)throw Error('谱面加载失败');
+ const {notes,energy}=await r.json();
+ return {charts:{[level]:notes},energy}
+}
 export async function addFile(file,genre,progress){
  const ctx=unlock(),raw=await file.arrayBuffer();
  const id='local-'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),n=>n.toString(16).padStart(2,'0')).join('');
