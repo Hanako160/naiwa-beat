@@ -1,4 +1,4 @@
-const VERSION='naiwa-1.2.0';
+const VERSION='naiwa-1.2.1';
 self.addEventListener('install',event=>event.waitUntil(caches.open(VERSION).then(c=>c.addAll(['./','style.css','game.json','app.js','audio.js','game.js','analysis.js','media/icon.webp','media/avatars.webp','media/frog.webp','media/logo.webp'])).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',event=>{

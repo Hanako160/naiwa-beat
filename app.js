@@ -14,13 +14,16 @@ const image=(s,cl='',small=false)=>'<img alt="" class="'+cl+'" src="'+cover(s,sm
 const duration=n=>Math.floor((n+500)/60000)+':'+String(Math.floor((n+500)%60000/1000)).padStart(2,'0');
 const rec=(s,l=level)=>p.scores[s.id+'/'+l]||{};
 const id=()=>crypto.randomUUID?.()||'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));
-const onPages=location.hostname.endsWith('.github.io');
+const onPages=location.hostname==='hanako160.github.io';
 const apiRoot=onPages?'https://naiwa-beat.mellow-mite-3781.chatgpt.site/api/':'/api/';
 let practice=false;
 const storage=(()=>{try{localStorage.setItem('naiwaTest','1');localStorage.removeItem('naiwaTest');return localStorage}catch{return {temporary:true}}})();
 const randomKey=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
 let token=storage.naiwaDevice||randomKey();storage.naiwaDevice=token;
-let p=JSON.parse(storage.naiwaProfile||'null')||{id:id(),name:'奶蛙玩家',avatar:0,opts:{volume:68,hits:25,delay:0,speed:1100,style:0,brightness:60},scores:{},fav:[],recent:[],plays:{},time:0,dates:{},metrics:{},streak:0,mystery:[],sum:0};
+function loadProfile(){
+ try{return JSON.parse(storage.naiwaProfile||'null')}catch{return null}
+}
+let p=loadProfile()||{id:id(),name:'奶蛙玩家',avatar:0,opts:{volume:68,hits:25,delay:0,speed:1100,style:0,brightness:60},scores:{},fav:[],recent:[],plays:{},time:0,dates:{},metrics:{},streak:0,mystery:[],sum:0};
 let cfg,songs=[],shown=[],song,level=1,genre='全部',source=0,order=0,loading=0,rev=Number(storage.naiwaRev||0),syncTimer,dirty=storage.naiwaDirty==='1',saving=false,syncState='仅此浏览器',lastBeat=Date.now(),timer,albumKey,blindQueue=[],lastBlind,petHits=[],letterDraft,mailPage=0;
 function toast(s){const n=$('#toast');(box.open?box:document.body).append(n);n.textContent=s;n.className='show';clearTimeout(timer);timer=setTimeout(()=>n.className='',2200)}
 function modal(title,html,lock=false){
@@ -289,7 +292,12 @@ $('#file').onchange=async e=>{
  modal('导入完成','新增 '+added+' 首。'+esc(err.join(' / '))+btn('close','返回我的音乐','primary'))
 };
 window.addEventListener('keydown',e=>{
- if(G.current()||box.open||e.target===query||e.repeat)return;
+ if(G.current()||e.target===query||e.repeat||e.isComposing)return;
+ if(box.open){
+  if(box.classList.contains('lobby')&&e.code==='Enter'){e.preventDefault();pick('normal')}
+  return
+ }
+ if(e.ctrlKey&&e.code==='KeyF'){e.preventDefault();query.focus();return}
  if(e.code==='Escape')return home();
  if(e.code.startsWith('Arrow'))e.preventDefault();
  if(e.code==='ArrowLeft'||e.code==='ArrowRight')choose(e.code==='ArrowLeft'?-1:1);
@@ -303,7 +311,7 @@ async function boot(){
  cfg=await (await fetch('game.json')).json();progress();await Promise.all(init);
  songs=[...cfg.tracks,...await A.localSongs().catch(()=>[])];
  paint();$('#loading').hidden=true;$('#app').hidden=false;
- const first=!storage.naiwaProfile;
+ const first=!loadProfile();
  if(first){p.dates.hello=new Date().toLocaleDateString('sv-SE');p.metrics.hello=1;save()}
  if(storage.temporary)toast('浏览器未允许持久存储，本次记录仅当前页面有效');
  if(!first&&!dirty){
